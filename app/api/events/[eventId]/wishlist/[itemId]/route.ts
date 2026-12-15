@@ -1,0 +1,33 @@
+import { api, ApiError, checked, database, participant } from "@/lib/server";
+
+type RouteContext = { params: Promise<{ eventId: string; itemId: string }> };
+
+export async function DELETE(request: Request, { params }: RouteContext) {
+  return api("wishlist.remove", async () => {
+    const { eventId, itemId } = await params;
+    const me = await participant(request, eventId);
+    const event = await database()
+      .from("santa_events")
+      .select("status")
+      .eq("id", eventId)
+      .single();
+    checked(event, "Couldn't check this event.");
+    if (!event.data) throw new ApiError("This event could not be found.", 404);
+    if (event.data.status === "drawn")
+      throw new ApiError("Wishlists can't be changed after the draw.", 409);
+
+    const result = await database()
+      .from("santa_wishlist_items")
+      .delete()
+      .eq("id", itemId)
+      .eq("event_id", eventId)
+      .eq("participant_id", me.id)
+      .is("claimed_by", null)
+      .select("id")
+      .maybeSingle();
+    checked(result, "Couldn't remove that gift idea.");
+    if (!result.data)
+      throw new ApiError("That idea is already claimed or no longer exists.", 409);
+    return { success: true };
+  });
+}
