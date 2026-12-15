@@ -1381,3 +1381,50 @@ a {
     animation-duration: 0.01ms !important;
   }
 }
+
+.person-name,
+.idea-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.idea-title,
+.edit-idea {
+  flex: 1;
+}
+
+.row-action {
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  padding: 9px 4px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.row-action:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.remove-guest {
+  color: var(--berry);
+  margin-left: auto;
+}
+
+.edit-idea {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.edit-idea input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--green);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 13px;
+}

@@ -217,3 +217,40 @@ revoke all on function public.set_santa_claim(uuid, uuid, uuid, boolean)
   from public, anon, authenticated;
 grant execute on function public.set_santa_claim(uuid, uuid, uuid, boolean)
   to service_role;
+
+-- Serialize roster and wishlist changes with the draw.
+create or replace function public.remove_santa_guest(p_event_id uuid, p_host uuid, p_guest uuid)
+returns boolean language plpgsql security invoker set search_path = ''
+as $$
+begin
+  perform 1 from public.santa_events
+    where id = p_event_id and status = 'open' and organizer_id = p_host and organizer_id <> p_guest
+    for update;
+  if not found then return false; end if;
+  delete from public.santa_participants
+    where event_id = p_event_id and id = p_guest and not is_organizer;
+  return found;
+end;
+$$;
+
+create or replace function public.edit_santa_idea(p_event_id uuid, p_owner uuid, p_item uuid, p_title text)
+returns boolean language plpgsql security invoker set search_path = ''
+as $$
+begin
+  perform 1 from public.santa_events where id = p_event_id and status = 'open' for update;
+  if not found then return false; end if;
+  update public.santa_wishlist_items set title = p_title
+    where event_id = p_event_id and participant_id = p_owner and id = p_item
+      and claimed_by is null and not exists (
+        select 1 from public.santa_wishlist_items
+        where event_id = p_event_id and participant_id = p_owner
+          and id <> p_item and lower(title) = lower(p_title)
+      );
+  return found;
+end;
+$$;
+
+revoke all on function public.remove_santa_guest(uuid, uuid, uuid),
+  public.edit_santa_idea(uuid, uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.remove_santa_guest(uuid, uuid, uuid),
+  public.edit_santa_idea(uuid, uuid, uuid, text) to service_role;

@@ -102,6 +102,12 @@ async function request<T>(
     },
   });
   const payload = (await response.json()) as T & { error?: string };
+  if (response.status === 401 && token) {
+    const remaining = parseSessions(sessionSnapshot()).filter(saved => saved.token !== token);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(remaining));
+    window.dispatchEvent(new Event(SESSION_EVENT));
+    throw new Error("You no longer have access to this exchange.");
+  }
   if (!response.ok)
     throw new Error(payload.error || "That didn't work. Please try again.");
   return payload;
@@ -180,6 +186,7 @@ export default function SecretSantaApp() {
   const [exchangeDate, setExchangeDate] = useState("");
   const [wishlistDraft, setWishlistDraft] = useState("");
   const [room, setRoom] = useState<Room | null>(null);
+  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -287,6 +294,43 @@ export default function SecretSantaApp() {
     }
   }
 
+  async function removeGuest(member: Room["members"][number]) {
+    if (!session || !window.confirm(
+      `Remove ${member.name} and delete their wishlist? They can rejoin with the invite link before the draw.`
+    )) return;
+    setWorking(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/api/events/${session.eventId}/members/${member.id}`,
+        { method: "DELETE" }, session.token);
+      setNotice(`${member.name} was removed from the exchange.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't remove this guest.");
+    } finally {
+      await refresh();
+      setWorking(false);
+    }
+  }
+
+  async function saveEdit() {
+    if (!session || !editing) return;
+    setWorking(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/api/events/${session.eventId}/wishlist/${editing.id}`,
+        { method: "PATCH", body: JSON.stringify({ title: editing.title }) }, session.token);
+      setEditing(null);
+      setNotice("Gift idea updated.");
+      await refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't update this idea.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function drawNames() {
     if (!session) return;
     setWorking(true);
@@ -372,7 +416,7 @@ export default function SecretSantaApp() {
   }
 
   if (session) {
-    if (!room) {
+    if (!room || room.me.id !== session.participantId) {
       return (
         <main className="loading-room">
           <GiftMark />
@@ -457,7 +501,13 @@ export default function SecretSantaApp() {
                     {member.name}{member.id === room.me.id ? <small>YOU</small> : null}
                   </span>
                   {member.is_organizer && <span className="host-label">HOST</span>}
-                  <span className="person-index">{String(index + 1).padStart(2, "0")}</span>
+                  {room.event.status === "open" && room.me.isOrganizer && !member.is_organizer ? (
+                    <button className="row-action remove-guest" disabled={working}
+                      aria-label={`Remove ${member.name} from exchange`}
+                      onClick={() => removeGuest(member)}>Remove</button>
+                  ) : (
+                    <span className="person-index">{String(index + 1).padStart(2, "0")}</span>
+                  )}
                 </div>
               ))}
             </div>
@@ -498,21 +548,39 @@ export default function SecretSantaApp() {
             </div>
             <p className="panel-copy">
               {room.event.status === "drawn"
-                ? "Your list stays private from you-know-who. Keep it helpful, keep it a surprise."
+                ? "You can still add ideas. Existing items stay fixed now that names are drawn."
                 : "Add a few things you'd genuinely love. Only the people shopping for you will see this list."}
             </p>
             <div className="idea-list">
               {room.wishlist.length ? room.wishlist.map((item, index) => (
                 <div className="idea-row" key={item.id}>
                   <span className="idea-index">{String(index + 1).padStart(2, "0")}</span>
-                  <span>{item.title}</span>
-                  {room.event.status === "open" && (
-                    <button
-                      className="remove-idea"
-                      onClick={() => removeIdea(item.id)}
-                      disabled={working}
-                      aria-label={`Remove ${item.title}`}
-                    >×</button>
+                  {room.event.status === "open" && editing?.id === item.id ? (
+                    <form className="edit-idea" onSubmit={event => {
+                      event.preventDefault();
+                      void saveEdit();
+                    }}>
+                      <input autoFocus aria-label="Edit gift idea" maxLength={160}
+                        value={editing.title} disabled={working}
+                        onChange={event => setEditing({ id: item.id, title: event.target.value })}
+                        onKeyDown={event => { if (event.key === "Escape") setEditing(null); }} />
+                      <button className="row-action" disabled={working || !editing.title.trim()}>Save</button>
+                      <button className="row-action" type="button" disabled={working}
+                        onClick={() => setEditing(null)}>Cancel</button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="idea-title">{item.title}</span>
+                      {room.event.status === "open" && (
+                        <>
+                          <button className="row-action" disabled={working || editing !== null}
+                            aria-label={`Edit ${item.title}`}
+                            onClick={() => setEditing({ id: item.id, title: item.title })}>Edit</button>
+                          <button className="remove-idea" onClick={() => removeIdea(item.id)}
+                            disabled={working} aria-label={`Remove ${item.title}`}>×</button>
+                        </>
+                      )}
+                    </>
                   )}
                 </div>
               )) : (

@@ -28,6 +28,7 @@ The Supabase service role key is server-only. Never prefix it with `NEXT_PUBLIC_
 
 - The host creates an event with an optional spending limit and exchange date, then shares the invite link.
 - Guests join with a name and add gift ideas. Lists can be pasted or uploaded as one idea per line; CSV imports use the first column.
+- Before names are drawn, guests can edit or remove their own ideas. The host can remove a guest and their wishlist. Removed guests can rejoin using the invite link. After the draw, everyone can still add ideas.
 - Once at least three people have joined, the host can draw. Each participant is assigned two distinct recipients, and each participant has exactly two different people shopping for them. Nobody draws themselves.
 - A participant only sees the two wishlists they are shopping for. Items claimed by another Santa are marked as taken; claims don't reveal who made them. Claim changes are atomic, so two people cannot claim the same idea at the same time.
 - The guest list and claims refresh every 15 seconds. Each participant's access token is stored in that browser so they can return to the event without creating an account.

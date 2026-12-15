@@ -174,3 +174,29 @@ export function claimIdea(request: Request, id: string, itemId: string, claim: b
     return { success: true };
   });
 }
+
+export function removeGuest(request: Request, id: string, memberId: string) {
+  return update(id, room => {
+    const me = identify(request, room);
+    if (!me.is_organizer || me.id === memberId)
+      throw new ApiError("Only the host can remove other guests.", 403);
+    if (room.event.status !== "open") throw new ApiError("Names have already been drawn.", 409);
+    const index = room.members.findIndex(m => m.id === memberId && !m.is_organizer);
+    if (index < 0) throw new ApiError("This guest is no longer in the exchange.", 404);
+    room.members.splice(index, 1);
+    return { success: true };
+  });
+}
+
+export function editIdea(request: Request, id: string, itemId: string, title: string) {
+  return update(id, room => {
+    const me = identify(request, room);
+    if (room.event.status !== "open") throw new ApiError("Names have already been drawn.", 409);
+    const item = me.items.find(idea => idea.id === itemId);
+    if (!item) throw new ApiError("Idea not found.", 404);
+    if (me.items.some(i => i.id !== itemId && i.title.toLowerCase() === title.toLowerCase()))
+      throw new ApiError("That idea is already on your list.", 409);
+    item.title = title;
+    return { success: true };
+  });
+}
