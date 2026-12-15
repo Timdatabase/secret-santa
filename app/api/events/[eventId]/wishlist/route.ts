@@ -1,3 +1,4 @@
+import { blobEnabled, addIdeas } from "@/lib/exchanges";
 import { api, ApiError, body, checked, database, participant } from "@/lib/server";
 
 type RouteContext = { params: Promise<{ eventId: string }> };
@@ -5,7 +6,6 @@ type RouteContext = { params: Promise<{ eventId: string }> };
 export async function POST(request: Request, { params }: RouteContext) {
   return api("wishlist.add", async () => {
     const { eventId } = await params;
-    const me = await participant(request, eventId);
     const input = (await body(request)) as { items?: unknown };
     if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 20)
       throw new ApiError("Add between 1 and 20 gift ideas at a time.");
@@ -17,6 +17,8 @@ export async function POST(request: Request, { params }: RouteContext) {
       return title;
     });
 
+    if (blobEnabled()) return addIdeas(request, eventId, titles);
+    const me = await participant(request, eventId);
     const db = database();
     const event = await db
       .from("santa_events")

@@ -2,7 +2,13 @@
 
 A custom Secret Santa site for small groups. Create an exchange, share a private invite link, add wishlists (including `.txt` and `.csv` uploads), then draw names. Every participant shops for two people and is shopped for by two others. Gift ideas can be claimed, so the other Santa shopping for that person knows to choose something else.
 
-## Start locally
+## Vercel deployment
+
+Connect a **private** Vercel Blob store to the Next.js project before deploying. With `BLOB_READ_WRITE_TOKEN` set and `SUPABASE_URL` unset, the server saves each exchange as one private JSON file. Conditional writes prevent conflicting claims. Keep the token server-only. Use a separate store for development to isolate test data.
+
+The Supabase configuration below takes precedence if configured. Switching backends does not migrate exchanges.
+
+## Start locally with Supabase
 
 1. Create a [Supabase](https://supabase.com) project.
 2. In its SQL editor, run [`database/schema.sql`](./database/schema.sql).

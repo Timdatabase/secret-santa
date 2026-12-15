@@ -1,3 +1,4 @@
+import { blobEnabled, draw } from "@/lib/exchanges";
 import { api, ApiError, checked, database, participant } from "@/lib/server";
 
 type RouteContext = { params: Promise<{ eventId: string }> };
@@ -5,6 +6,7 @@ type RouteContext = { params: Promise<{ eventId: string }> };
 export async function POST(request: Request, { params }: RouteContext) {
   return api("events.draw", async () => {
     const { eventId } = await params;
+    if (blobEnabled()) return draw(request, eventId);
     const me = await participant(request, eventId);
     if (!me.is_organizer) throw new ApiError("Only the event host can start the draw.", 403);
 

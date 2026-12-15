@@ -1,3 +1,4 @@
+import { blobEnabled, createExchange, joinExchange } from "@/lib/exchanges";
 import { randomBytes } from "node:crypto";
 import { api, body, checked, database, newToken, text, tokenHash, ApiError } from "@/lib/server";
 
@@ -37,12 +38,15 @@ export async function POST(request: Request) {
   return api("events.create_or_join", async () => {
     const input = (await body(request)) as EventInput;
     const name = text(input.name, "Your name", 48);
-    const db = database();
+
 
     if (input.action === "create") {
       const eventName = text(input.eventName, "Event name", 72);
       const token = newToken();
       const inviteCode = randomBytes(9).toString("base64url").toUpperCase();
+      if (blobEnabled()) return createExchange(name, inviteCode, eventName,
+        optionalBudget(input.budget), optionalDate(input.exchangeDate));
+      const db = database();
       const created = await db
         .from("santa_events")
         .insert({
@@ -103,6 +107,8 @@ export async function POST(request: Request) {
 
     if (input.action !== "join") throw new ApiError("Choose create or join.");
     const inviteCode = text(input.inviteCode, "Invite code", 32).toUpperCase();
+    if (blobEnabled()) return joinExchange(inviteCode, name);
+    const db = database();
     const found = await db
       .from("santa_events")
       .select("id, status, invite_code")

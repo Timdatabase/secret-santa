@@ -1,3 +1,4 @@
+import { blobEnabled, removeIdea } from "@/lib/exchanges";
 import { api, ApiError, checked, database, participant } from "@/lib/server";
 
 type RouteContext = { params: Promise<{ eventId: string; itemId: string }> };
@@ -5,6 +6,7 @@ type RouteContext = { params: Promise<{ eventId: string; itemId: string }> };
 export async function DELETE(request: Request, { params }: RouteContext) {
   return api("wishlist.remove", async () => {
     const { eventId, itemId } = await params;
+    if (blobEnabled()) return removeIdea(request, eventId, itemId);
     const me = await participant(request, eventId);
     const event = await database()
       .from("santa_events")

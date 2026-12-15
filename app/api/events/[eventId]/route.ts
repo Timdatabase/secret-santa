@@ -1,3 +1,4 @@
+import { blobEnabled, readExchange } from "@/lib/exchanges";
 import { api, ApiError, checked, database, participant } from "@/lib/server";
 
 type RouteContext = { params: Promise<{ eventId: string }> };
@@ -5,6 +6,7 @@ type RouteContext = { params: Promise<{ eventId: string }> };
 export async function GET(request: Request, { params }: RouteContext) {
   return api("events.read", async () => {
     const { eventId } = await params;
+    if (blobEnabled()) return readExchange(request, eventId);
     const me = await participant(request, eventId);
     const db = database();
     const eventResult = await db
