@@ -34,7 +34,10 @@ function path(id: string) {
 }
 
 async function load(id: string) {
-  const data = await get(path(id), { access: "private", useCache: false });
+  // Request the original representation so compression cannot change the ETag.
+  const data = await get(path(id), {
+    access: "private", useCache: false, headers: { "accept-encoding": "identity" },
+  });
   if (!data || data.statusCode !== 200)
     throw new ApiError("That invitation wasn't found.", 404);
   const room: Exchange = await new Response(data.stream).json();
@@ -48,7 +51,7 @@ async function update<T>(id: string, change: (room: Exchange) => T) {
     const result = change(room);
     try {
       await put(path(id), JSON.stringify(room), {
-        access: "private", allowOverwrite: true, ifMatch: etag,
+        access: "private", contentType: "application/octet-stream", allowOverwrite: true, ifMatch: etag,
       });
       return result;
     } catch (error) {
@@ -80,7 +83,7 @@ export async function createExchange(name: string, invite: string, eventName: st
     members: [],
   };
   const session = addMember(room, name);
-  await put(path(id), JSON.stringify(room), { access: "private", allowOverwrite: false });
+  await put(path(id), JSON.stringify(room), { access: "private", contentType: "application/octet-stream", allowOverwrite: false });
   return session;
 }
 
